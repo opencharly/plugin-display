@@ -61,5 +61,5 @@ func TestARealSway(t *testing.T) {
 
 	run("SWAYSOCK=$(echo /tmp/run/sway-ipc.*) swaymsg output HEADLESS-1 power off")
 	expect("screenshot", object{}, 1, "", "the screen HEADLESS-1 is switched off")
-	expect("screen", object{"present": true, "name": "HEADLESS-1"}, 0, "HEADLESS-1", "")
+	expect("screen", object{"present": true, "name": "HEADLESS-1"}, 0, "HEADLESS-1\tHEADLESS-1\t1280x800\n", "")
 }

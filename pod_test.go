@@ -50,7 +50,7 @@ func await(t *testing.T, plugin pb.CharlyClient, operation string, input object,
 	var seen spec.CheckOutput
 	var failed string
 	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-		if seen, failed = look(t, plugin, operation, input); failed == "" && seen.ExitStatus == 0 && strings.HasPrefix(seen.Stdout, stdout) {
+		if seen, failed = look(t, plugin, operation, input); failed == "" && seen.ExitStatus == 0 && says(operation, seen, stdout) {
 			return
 		}
 	}
@@ -62,8 +62,13 @@ func expects(t *testing.T, plugin pb.CharlyClient) func(operation string, input 
 	return func(operation string, input object, status int, stdout, stderr string) {
 		t.Helper()
 		seen, failed := look(t, plugin, operation, input)
-		if failed != "" || seen.ExitStatus != status || !strings.HasPrefix(seen.Stdout, stdout) || !strings.Contains(seen.Stderr, stderr) {
+		if failed != "" || seen.ExitStatus != status || !says(operation, seen, stdout) || !strings.Contains(seen.Stderr, stderr) {
 			t.Errorf("%s %v: observed %+v, error %q; want exit status %d, %q and %q", operation, input, seen, failed, status, stdout, stderr)
 		}
 	}
+}
+
+// says compares the whole of stdout. Only the version in status is not known before.
+func says(operation string, seen spec.CheckOutput, stdout string) bool {
+	return seen.Stdout == stdout || operation == "status" && stdout != "" && strings.HasPrefix(seen.Stdout, stdout)
 }

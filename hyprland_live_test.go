@@ -65,5 +65,5 @@ done`)
 	expect("clipboard", object{}, 1, "", "Nothing is copied")
 	run("wl-copy 'echo hello'")
 	expect("clipboard", object{}, 0, "echo hello", "")
-	expect("screenshot", object{"artifact_not_uniform": true, "artifact_min_dimensions": "2000x1280"}, 0, "", "")
+	expect("screenshot", object{"artifact_not_uniform": true, "artifact_min_dimensions": "2000x1280"}, 0, "3000x1920\n", "")
 }
