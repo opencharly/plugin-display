@@ -42,7 +42,9 @@ func swayPod(t *testing.T) (plugin, asRoot pb.CharlyClient, run func(command str
 		}
 		return strings.TrimSpace(string(out))
 	}
-	image := podman(swayBox, "build", "-q", "--layers=false", "-f", "-")
+	// A build in a container of its own asks systemd for a cgroup, which a user without a login session, as on a CI
+	// runner, may not have. Running the image needs none.
+	image := podman(swayBox, "build", "--isolation=chroot", "-q", "--layers=false", "-f", "-")
 	t.Cleanup(func() { podman("", "rmi", image) })
 	pod := podman("", "run", "-d", "--rm", image)
 	t.Cleanup(func() { podman("", "stop", "-t", "1", pod) })
@@ -106,8 +108,13 @@ func TestARealSway(t *testing.T) {
 	if _, failed := look(t, plugin, "screenshot", object{"artifact_min_dimensions": "big"}); !strings.HasPrefix(failed, "invalid: ") {
 		t.Errorf("error %q; want invalid", failed)
 	}
-	expect("screenshot", object{"artifact_contains_text": "user@host"}, 0, "1280x800\n", "")
-	expect("screenshot", object{"artifact_contains_text": "no such text"}, 1, "1280x800\n", "not found in the text")
+	t.Run("text", func(t *testing.T) {
+		if _, err := exec.LookPath("tesseract"); err != nil {
+			t.Skip("this host has no tesseract to read a picture with: ", err)
+		}
+		expect("screenshot", object{"artifact_contains_text": "user@host"}, 0, "1280x800\n", "")
+		expect("screenshot", object{"artifact_contains_text": "no such text"}, 1, "1280x800\n", "not found in the text")
+	})
 
 	run("SWAYSOCK=$(echo /tmp/run/sway-ipc.*) swaymsg output HEADLESS-1 power off")
 	expect("screenshot", object{}, 1, "", "the screen HEADLESS-1 is switched off")
