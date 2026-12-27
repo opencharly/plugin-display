@@ -7,11 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/opencharly/sdk/plugintest"
-	pb "github.com/opencharly/spec/proto"
-	"github.com/opencharly/spec/spec"
 )
 
 const swayBox = `FROM docker.io/library/alpine:3.22
@@ -24,71 +19,19 @@ ENV WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman WLR_LIBINPU
 CMD ["sh", "-c", "mkdir -m 700 /tmp/run && XDG_RUNTIME_DIR=/tmp/run exec sway -c /home/u/sway"]
 `
 
-// swayPod starts a sway with one terminal in a container of its own, and the plugin for a check that runs in it.
-func swayPod(t *testing.T) (plugin, asRoot pb.CharlyClient, run func(command string)) {
-	t.Helper()
-	if err := exec.Command("podman", "info").Run(); err != nil {
-		t.Skip("this host has no podman to run a sway in: ", err)
-	}
-	podman := func(stdin string, args ...string) string {
-		t.Helper()
-		cmd := exec.Command("podman", args...)
-		cmd.Stdin = strings.NewReader(stdin)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("podman %s: %v\n%s", args[0], err, stderr.String())
-		}
-		return strings.TrimSpace(string(out))
-	}
-	// A build in a container of its own asks systemd for a cgroup, which a user without a login session, as on a CI
-	// runner, may not have. Running the image needs none.
-	image := podman(swayBox, "build", "--isolation=chroot", "-q", "--layers=false", "-f", "-")
-	t.Cleanup(func() { podman("", "rmi", image) })
-	pod := podman("", "run", "-d", "--rm", image)
-	t.Cleanup(func() { podman("", "stop", "-t", "1", pod) })
-	in := func(user string) pb.CharlyClient {
-		return plugintest.Start(t, "./cmd/serve", &place{command: []string{"podman", "exec", "--user", user, pod}})
-	}
-	return in("u"), in("root"), func(command string) {
-		t.Helper()
-		podman("", "exec", pod, "sh", "-c", "WAYLAND_DISPLAY=/tmp/run/wayland-1 "+command)
-	}
-}
-
 func TestARealSway(t *testing.T) {
-	plugin, asRoot, run := swayPod(t)
-	// Each window opens in its own time, and the check says when it is there, as for a check with `retry`.
-	for app, title := range map[string]string{"foot": "a terminal", "XTerm": "an X11 window"} {
-		var seen spec.CheckOutput
-		for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-			var failed string
-			if seen, failed = look(t, plugin, "window", object{"app_id": app}); failed != "" {
-				t.Fatal(failed)
-			}
-			if seen.ExitStatus == 0 {
-				break
-			}
-		}
-		if seen.Stdout != app+"\t"+title+"\n" {
-			t.Fatalf("observed %+v; want the window of %s", seen, app)
-		}
-	}
-	expect := func(operation string, input object, status int, stdout, stderr string) {
-		t.Helper()
-		seen, failed := look(t, plugin, operation, input)
-		if failed != "" || seen.ExitStatus != status || !strings.HasPrefix(seen.Stdout, stdout) || !strings.Contains(seen.Stderr, stderr) {
-			t.Errorf("%s %v: observed %+v, error %q; want exit status %d, %q and %q", operation, input, seen, failed, status, stdout, stderr)
-		}
-	}
+	in, run := pod(t, swayBox)
+	plugin := in("u")
+	await(t, plugin, "window", object{"app_id": "foot"}, "foot\ta terminal\n")
+	await(t, plugin, "window", object{"app_id": "XTerm"}, "XTerm\tan X11 window\n")
+	expect := expects(t, plugin)
 	expect("status", object{}, 0, "sway 1.", "")
 	expect("screen", object{"present": true, "name": "HEADLESS-1", "width": 1280, "height": 800}, 0, "HEADLESS-1\tHEADLESS-1\t1280x800\n", "")
 	expect("screen", object{"present": false, "name": "HEADLESS-2"}, 0, "", "") // it is disabled
 	expect("clipboard", object{}, 1, "", "Nothing is copied")
 	run("wl-copy 'echo hello'")
 	expect("clipboard", object{}, 0, "echo hello", "")
-	if seen, failed := look(t, asRoot, "clipboard", object{}); failed != "" || seen.Stdout != "echo hello" {
+	if seen, failed := look(t, in("root"), "clipboard", object{}); failed != "" || seen.Stdout != "echo hello" {
 		t.Errorf("as root: observed %+v, error %q; want the same", seen, failed)
 	}
 

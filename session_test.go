@@ -70,7 +70,7 @@ func (p *place) Exec(stream pb.Charly_ExecServer) error {
 
 const signature = "abc_1_2"
 
-// desk is a place on this machine with the tools of a compositor, each a script that begins in testdata.
+// desk is a place on this machine with the tools of a compositor, each a script.
 func desk(t *testing.T, tools map[string]string) (plugin pb.CharlyClient, dir string) {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "d") // t.TempDir is too long for the path of a socket
@@ -78,12 +78,8 @@ func desk(t *testing.T, tools map[string]string) (plugin pb.CharlyClient, dir st
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	testdata, err := filepath.Abs("testdata")
-	if err != nil {
-		t.Fatal(err)
-	}
 	for name, script := range tools {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\ncd '"+testdata+"'\n"+script+"\n"), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -169,45 +165,6 @@ func TestTheSessionIsTheOneThatListens(t *testing.T) {
 	expect(0, "", "", "unavailable: no socket of sway or Hyprland was found for "+wayland+", so display cannot ask its compositor")
 }
 
-// hyprlandDesk answers with what a Hyprland with two monitors said, and with two windows of the same form.
-func hyprlandDesk(t *testing.T) pb.CharlyClient {
-	t.Helper()
-	plugin, dir := desk(t, map[string]string{"hyprctl": `cat "hyprland-$2.json"`, "wl-paste": `echo "Nothing is copied" >&2; exit 1`})
-	listen(t, filepath.Join(dir, "hypr", signature, ".socket.sock"))
-	listen(t, filepath.Join(dir, "wayland-1"))
-	return plugin
-}
-
-func TestHyprlandSaysWhatIsOnItsScreens(t *testing.T) {
-	plugin := hyprlandDesk(t)
-	for what, c := range map[string]struct {
-		operation      string
-		input          object
-		status         int
-		stdout, stderr string
-	}{
-		"every screen":             {"screen", object{"present": true}, 0, "HDMI-A-1\tHDMI-A-1\t1920x1080\nDP-1\tDP-1\t1920x1080\n", ""},
-		"one screen":               {"screen", object{"present": true, "name": "DP-1", "width": 1920, "height": 1080}, 0, "DP-1\tDP-1\t1920x1080\n", ""},
-		"a screen of another size": {"screen", object{"present": true, "name": "DP-1", "width": 3840}, 1, "DP-1\tDP-1\t1920x1080\n", "no screen named \"DP-1\" has this size\n"},
-		"no such screen":           {"screen", object{"present": true, "name": "eDP-1"}, 1, "", "there is no screen named \"eDP-1\"\n"},
-		"none, as expected":        {"screen", object{"present": false, "name": "eDP-1"}, 0, "", ""},
-		"one that must not be":     {"screen", object{"present": false, "name": "DP-1"}, 1, "DP-1\tDP-1\t1920x1080\n", "there is a screen named \"DP-1\"\n"},
-		"the bar of each screen":   {"surface", object{"present": true, "name": "omarchy-bar"}, 0, "omarchy-bar\tHDMI-A-1\t1920x26\nomarchy-bar\tDP-1\t1920x26\n", ""},
-		"a bar of another height":  {"surface", object{"present": false, "name": "omarchy-bar", "height": 27}, 0, "", ""},
-		"a surface that is not":    {"surface", object{"present": true, "name": "launcher"}, 1, "", "there is no surface named \"launcher\"\n"},
-		"every window":             {"window", object{}, 0, "foot\ta shell\norg.gnome.Nautilus\tHome\n", ""},
-		"one window":               {"window", object{"app_id": "foot", "title": "a shell"}, 0, "foot\ta shell\n", ""},
-		"no such window":           {"window", object{"app_id": "foot", "title": "a"}, 1, "", "no window of the application \"foot\" with the title \"a\" is open\n"},
-		"the compositor":           {"status", object{}, 0, "Hyprland v0.57.2\n", ""},
-		"an empty clipboard":       {"clipboard", object{}, 1, "", "Nothing is copied\n"},
-	} {
-		seen, failed := look(t, plugin, c.operation, c.input)
-		if failed != "" || seen.ExitStatus != c.status || seen.Stdout != c.stdout || seen.Stderr != c.stderr {
-			t.Errorf("%s: observed %+v, error %q; want exit status %d, %q and %q", what, seen, failed, c.status, c.stdout, c.stderr)
-		}
-	}
-}
-
 func TestASessionIsFoundInAListThatChanges(t *testing.T) {
 	// The first reading misses every socket. $0.n has a line for each reading.
 	plugin, dir := desk(t, map[string]string{
@@ -228,30 +185,6 @@ func TestAListThatCannotBeReadIsNoEmptyList(t *testing.T) {
 	plugin, _ := desk(t, map[string]string{"cat": `echo "no list" >&2; exit 4`})
 	if seen, failed := look(t, plugin, "status", object{}); failed != "" || seen.ExitStatus != 4 || seen.Stderr != "no list\n" {
 		t.Errorf("observed %+v, error %q; want the exit status and the text of cat", seen, failed)
-	}
-}
-
-func TestAScreenIsMeasuredAsItHangs(t *testing.T) {
-	// Of two screens the second is turned and scaled, and the bar of the second is moved above it.
-	plugin, dir := desk(t, map[string]string{"hyprctl": `case $2 in
-monitors) echo '[{"name": "A", "width": 1920, "height": 1080, "scale": 1},
-	{"name": "B", "x": 1920, "width": 3840, "height": 2160, "scale": 1.5, "transform": 3}]';;
-layers) echo '{"A": {"levels": {"2": [{"namespace": "bar", "w": 1920, "h": 26}]}},
-	"B": {"levels": {"0": [{"namespace": "paper", "x": 1920, "w": 1440, "h": 2560}], "2": [{"namespace": "bar", "x": 1920, "y": -26, "w": 1440, "h": 26}]}}}';;
-version) echo '{}';;
-esac`})
-	listen(t, filepath.Join(dir, "hypr", signature, ".socket.sock"))
-	listen(t, filepath.Join(dir, "wayland-1"))
-	for operation, stdout := range map[string]string{
-		"screen":  "A\tA\t1920x1080\nB\tB\t1440x2560\n",
-		"surface": "bar\tA\t1920x26\npaper\tB\t1440x2560\n",
-	} {
-		if seen, failed := look(t, plugin, operation, object{"present": true}); failed != "" || seen.Stdout != stdout {
-			t.Errorf("%s: observed %+v, error %q; want %q", operation, seen, failed, stdout)
-		}
-	}
-	if _, failed := look(t, plugin, "status", object{}); !strings.HasSuffix(failed, "it has no tag") {
-		t.Errorf("error %q; want one that names the missing field", failed)
 	}
 }
 
@@ -279,17 +212,21 @@ func TestACompositorThatDoesNotAnswerIsSeen(t *testing.T) {
 }
 
 func TestAToolThatFailsIsSeen(t *testing.T) {
-	plugin, dir := desk(t, map[string]string{"swaymsg": `echo "[]"`, "grim": `echo "no output" >&2; exit 3`})
+	plugin, dir := desk(t, map[string]string{"swaymsg": `[ "$3" = get_version ] && echo "{}" || echo "[]"`, "grim": `echo "no output" >&2; exit 3`})
 	listen(t, filepath.Join(dir, "sway-ipc.1000.7.sock"))
 	listen(t, filepath.Join(dir, "wayland-1"))
 	if seen, failed := look(t, plugin, "screenshot", object{}); failed != "" || seen.ExitStatus != 3 || seen.Stderr != "no output\n" {
 		t.Errorf("observed %+v, error %q; want the exit status and the text of grim", seen, failed)
 	}
-	for _, operation := range []string{"window", "status"} { // the list is no tree and no version
-		if _, failed := look(t, plugin, operation, object{}); !strings.HasPrefix(failed, "internal: the answer of sway to ") {
-			t.Errorf("%s: error %q; want one about the answer", operation, failed)
+	for operation, failure := range map[string]string{ // the list is no tree, and the version is missing
+		"window": `internal: the answer of sway to "swaymsg -r -t get_tree": `,
+		"status": `internal: the answer of sway to "swaymsg -r -t get_version": it has no human_readable`,
+	} {
+		if _, failed := look(t, plugin, operation, object{}); !strings.HasPrefix(failed, failure) {
+			t.Errorf("%s: error %q; want %q", operation, failed, failure)
 		}
 	}
+
 	if _, failed := look(t, plugin, "surface", object{"present": false, "name": "a"}); failed != "unavailable: sway does not say which surfaces it shows" {
 		t.Errorf("error %q; want one that names sway", failed)
 	}

@@ -39,7 +39,7 @@ expects:
 
 ## Use it
 
-The verb is built into charly from the first release that carries it. Until then a project names the plugin:
+A project names the plugin, unless its charly has the verb built in:
 
 ```yaml
 plugin:
