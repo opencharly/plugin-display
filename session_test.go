@@ -231,3 +231,13 @@ func TestAToolThatFailsIsSeen(t *testing.T) {
 		t.Errorf("error %q; want one that names sway", failed)
 	}
 }
+
+// TestAnInputTheSchemaRefusesIsNoCheck: the call ends before the plugin looks for a session.
+func TestAnInputTheSchemaRefusesIsNoCheck(t *testing.T) {
+	plugin := plugintest.Start(t, "./cmd/serve", plugintest.NewVenue("no program runs"))
+	for operation, input := range map[string]object{"click": {"x": 1}, "window": {"app": "foot"}} {
+		if seen, failed := look(t, plugin, operation, input); !strings.HasPrefix(failed, "invalid: check input: #DisplayCheck: ") {
+			t.Errorf("%s: observed %+v, error %q; want that the input is refused", operation, seen, failed)
+		}
+	}
+}

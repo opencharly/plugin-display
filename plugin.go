@@ -9,6 +9,7 @@ package display
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -20,9 +21,12 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
+//go:embed cue.mod schema
+var schema embed.FS
+
 // NewServer is the plugin's method-table server.
 func NewServer() pb.CharlyServer {
-	return sdk.NewVerbServer("github.com/opencharly/plugin-display", "display", observe)
+	return sdk.NewVerbServer("github.com/opencharly/plugin-display", schema, "schema", "display", observe)
 }
 
 func observe(ctx context.Context, check *sdk.VerbCheck, in params.DisplayCheck) (spec.CheckOutput, error) {
