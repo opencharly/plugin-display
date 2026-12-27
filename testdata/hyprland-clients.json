@@ -1,0 +1,12 @@
+[
+  {
+    "class": "foot",
+    "title": "a shell",
+    "mapped": true
+  },
+  {
+    "class": "org.gnome.Nautilus",
+    "title": "Home",
+    "mapped": true
+  }
+]
