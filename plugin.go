@@ -1,10 +1,9 @@
 // Package display is the `display` check verb: it observes the screen of the place the check runs in, a picture
 // of it, its windows, surfaces and outputs or its clipboard. Core compares what it saw with what the check
-// expects (D-ROLE-5).
+// expects (D-DISPLAY-1).
 //
 // One server serves it in both places a plugin runs: core calls NewServer in its own process for
-// the copy its binary carries, and cmd/serve starts the same server as a process of its own
-// (D-CORE-4, D-PROTO-3).
+// the copy its binary carries, and cmd/serve starts the same server as a process of its own.
 package display
 
 import (

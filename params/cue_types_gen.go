@@ -6,8 +6,8 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// #DisplayCheck — what a check writes under `display`: one operation (D-VERB-4). None presses a key, moves a window or
-// starts a program; an action on a screen is the command of a `run:` step (D-VERB-1).
+// #DisplayCheck — what a check writes under `display`: one operation (D-DISPLAY-1). None presses a key, moves a window or
+// starts a program; an action on a screen is the command of a `run:` step (D-DISPLAY-1).
 type DisplayCheck map[string]any
 
 type DisplayCheckAlt struct {
@@ -85,5 +85,5 @@ type DisplayScreen struct {
 }
 
 // #DisplayAccess — what the verb needs of the venue the check runs in: the compositor listens on sockets there, so core
-// runs its tools for the verb (D-SCH-10, D-VENUE-2).
+// runs its tools for the verb (D-DISPLAY-1).
 type DisplayAccess []any /* CUE closed list */

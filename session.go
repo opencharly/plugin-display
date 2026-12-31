@@ -44,7 +44,7 @@ printf '%s\n' "$now"`
 var waylandSocket = regexp.MustCompile(`/wayland-[^/]+$`)
 
 // findSession finds the one session the check can mean. Without one, seen is what the check sees. With several, no
-// rule says which one is meant, so that is an error (D-LAW-5).
+// rule says which one is meant, so that is an error (D-DISPLAY-5).
 func findSession(ctx context.Context, check *sdk.VerbCheck) (s *session, seen spec.CheckOutput, err error) {
 	stdout, stderr, exit, err := check.Run(ctx, listeners)
 	if err != nil || exit != 0 {
