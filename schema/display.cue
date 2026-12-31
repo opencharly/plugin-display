@@ -1,5 +1,5 @@
-// The `display` verb: observe the screen of the place the check runs in. The fields beside it, such as
-// run_as and stdout, are spec's, not the verb's (D-VERB-3).
+// The `display` verb: observe the screen of the place the check runs in (D-DISPLAY-1). The fields beside it, such as
+// run_as and stdout, are spec's, not the verb's.
 //
 // params/cue_types_gen.go is generated from this file; params/params_test.go holds the two together.
 
@@ -7,8 +7,8 @@ package schema
 
 import "github.com/opencharly/spec/schema"
 
-// #DisplayCheck — what a check writes under `display`: one operation (D-VERB-4). None presses a key, moves a window or
-// starts a program; an action on a screen is the command of a `run:` step (D-VERB-1).
+// #DisplayCheck — what a check writes under `display`: one operation (D-DISPLAY-1). None presses a key, moves a window or
+// starts a program; an action on a screen is the command of a `run:` step (D-DISPLAY-1).
 #DisplayCheck: or([for _, a in #DisplayCheckAlt {a}])
 #DisplayCheckAlt: {
 	status:     {status!: {}}
@@ -20,7 +20,7 @@ import "github.com/opencharly/spec/schema"
 }
 
 // #DisplayAccess — what the verb needs of the venue the check runs in: the compositor listens on sockets there, so core
-// runs its tools for the verb (D-SCH-10, D-VENUE-2).
+// runs its tools for the verb (D-DISPLAY-1).
 #DisplayAccess: ["exec"]
 
 // #DisplayScreenshot — a picture of the whole screen. `artifact` is the file on charly's host that keeps it as PNG. The
