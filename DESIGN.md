@@ -29,8 +29,10 @@ stands in `stdout` as its name, its screen and its size with tabs between them, 
 screen is not there. A size is the one windows are laid out in (a screen of 3840x2160 pixels at scale 2 is
 1920x1080); a picture has the size in pixels.
 
-**D-DISPLAY-4 A picture shows all screens; `artifact` is the absolute path of a PNG file on the host that
-stays there also when the check fails, and without it no file is kept.** `artifact_min_bytes`,
+**D-DISPLAY-4 A picture shows all screens; the check compares it and names `artifact`, the absolute path of
+a PNG file on the host that an action of the node's plan with `run` writes and that stays there also when
+the check fails — the check's `read` never writes it (D-WORD-2), and without a path no file is kept.**
+`artifact_min_bytes`,
 `artifact_min_dimensions` (`1280x800`), `artifact_not_uniform` and `artifact_contains_text` say what the
 picture has to be; text is found whatever its case, and small or colored text may be read wrong.
 
