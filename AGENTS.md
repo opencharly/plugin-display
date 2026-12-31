@@ -13,7 +13,7 @@
 
 ## A compositor is one row
 
-*Enforces: C4 (D-VERB-4).* **When:** you add a compositor, or an operation it can answer. **Do:** add a row to `compositors`
+*Enforces: C4 (D-DISPLAY-5).* **When:** you add a compositor, or an operation it can answer. **Do:** add a row to `compositors`
 in `compositor.go`, with its `version` and its `screens`, and with `windows` and `surfaces` where the compositor can list them. A
 check of what it cannot list then ends with an error that names the compositor. `clipboard` and `screenshot` run the same
 tools under each compositor. No other code asks which compositor runs. **Done when:** a test
@@ -21,7 +21,7 @@ runs that compositor in a container and looks at it with each operation it can a
 
 ## The session is found by its sockets
 
-*Enforces: C5 (D-LAW-5).* **When:** you change how the plugin finds the session. **Do:** keep to `/proc/net/unix`, read through
+*Enforces: C5 (D-DISPLAY-5).* **When:** you change how the plugin finds the session. **Do:** keep to `/proc/net/unix`, read through
 `cat` until two readings agree. The environment of a compositor names its parent's display when one runs in another, and a
 socket file can be left from a session that has ended. While other programs open and close sockets, a
 single reading can miss a session that runs, and a shell that reads the list without `cat` misses it far more often.
